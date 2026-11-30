@@ -1,0 +1,1258 @@
+I would refine our previous design before handing it over to Codex, especially the database schema.
+
+The previous nine-table design was more infrastructure-oriented than necessary. Since everything belongs to a single File Upload module, we should establish clear module boundaries, normalize the database, and introduce additional tables only when they represent a genuinely independent entity.
+Revised database design
+Table	Responsibility	Required?
+file_upload_batches	Groups files selected in one upload operation	Yes
+file_upload_files	Logical identity and original file metadata	Yes
+file_upload_sessions	Physical upload attempts and their lifecycle	Yes
+file_upload_checks	Validation and antivirus results	Yes
+file_upload_tasks	Durable asynchronous operations and recovery	Yes
+file_upload_transfers	Independent destination transfer attempts	Conditional
+file_upload_transfer_parts	Multipart destination transfer checkpoints	Conditional
+
+Tables I would eliminate from the previous design
+Removed table	Reason
+upload_blocks	Azure already maintains the authoritative block list.
+outbox_events	The durable tasks table can itself serve as a transactional dispatch source for BullMQ.
+inbox_events	Not necessary initially if external events can be consumed idempotently and acknowledged after database persistence. Introduce it if independent event replay or buffering becomes necessary.
+Separate batch progress table	Progress can be derived from associated files.
+Separate upload history table	Upload sessions already represent historical attempts.
+Rate limiting table	Not required currently. Redis can support it later.
+
+The naming convention across the entire project should be:
+
+<escape><module_name>_<plural_entity_name></escape>
+
+For example:
+File Upload module
+
+file_upload_batches
+file_upload_files
+file_upload_sessions
+file_upload_checks
+file_upload_tasks
+file_upload_transfers
+file_upload_transfer_parts
+
+Future modules (illustrative)
+
+auth_users
+auth_sessions
+chat_threads
+chat_messages
+agent_runs
+agent_steps
+notification_events
+
+
+
+This gives us five mandatory tables and two conditional tables, instead of introducing infrastructure tables unnecessarily.
+#chatgpt-mermaid-_r_2fa_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_2fa_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_2fa_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_2fa_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-_r_2fa_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-_r_2fa_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_2fa_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_2fa_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_2fa_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_2fa_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_2fa_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_2fa_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_2fa_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_2fa_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_2fa_ p{margin:0;}#chatgpt-mermaid-_r_2fa_ .entityBox{fill:rgb(19, 33, 54);stroke:rgb(31, 78, 148);}#chatgpt-mermaid-_r_2fa_ .relationshipLabelBox{fill:rgb(48, 48, 48);opacity:0.7;background-color:rgb(48, 48, 48);}#chatgpt-mermaid-_r_2fa_ .relationshipLabelBox rect{opacity:0.5;}#chatgpt-mermaid-_r_2fa_ .labelBkg{background-color:rgba(48, 48, 48, 0.5);}#chatgpt-mermaid-_r_2fa_ .edgeLabel{background-color:rgb(14, 14, 14);}#chatgpt-mermaid-_r_2fa_ .edgeLabel .label rect{fill:rgb(14, 14, 14);}#chatgpt-mermaid-_r_2fa_ .edgeLabel .label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_2fa_ .edgeLabel .label{fill:rgb(31, 78, 148);font-size:14px;}#chatgpt-mermaid-_r_2fa_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_2fa_ .edge-pattern-dashed{stroke-dasharray:8,8;}#chatgpt-mermaid-_r_2fa_ .node rect,#chatgpt-mermaid-_r_2fa_ .node circle,#chatgpt-mermaid-_r_2fa_ .node ellipse,#chatgpt-mermaid-_r_2fa_ .node polygon{fill:rgb(19, 33, 54);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-_r_2fa_ .relationshipLine{stroke:rgb(175, 175, 175);stroke-width:1px;fill:none;}#chatgpt-mermaid-_r_2fa_ .marker{fill:none!important;stroke:rgb(175, 175, 175)!important;stroke-width:1;}#chatgpt-mermaid-_r_2fa_ [data-look=neo].labelBkg{background-color:rgba(48, 48, 48, 0.5);}#chatgpt-mermaid-_r_2fa_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_2fa_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_2fa_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_2fa_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_2fa_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_2fa_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_2fa_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_2fa_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_2fa_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_2fa_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}FILE_UPLOAD_BATCHESFILE_UPLOAD_FILESFILE_UPLOAD_SESSIONSFILE_UPLOAD_CHECKSFILE_UPLOAD_TASKSFILE_UPLOAD_TRANSFERSFILE_UPLOAD_TRANSFER_PARTScontainsattemptsverifiesexecutestransferscheckpoints
+
+
+
+
+
+Complete prompt for Codex
+The following prompt deliberately specifies the desired system architecture, data model, security guarantees and expected behaviour. It leaves implementation details, repository organization, library choices and coding conventions to Codex after inspecting your existing monorepo.
+File Upload Module — System Design and Implementation Requirements
+1. Context
+An initial monorepo setup already exists for this project.
+
+Continue development on top of the existing monorepo and build a mature, modular, secure, scalable and fault-tolerant File Upload module.
+
+Inspect the existing repository, its architecture, conventions, configuration, dependencies and abstractions before making implementation decisions.
+
+This document defines the desired system design, architectural requirements, invariants and expected behaviour. It intentionally does not prescribe exact implementation details, directory structures, class names, function names or framework-specific coding patterns.
+
+Make those decisions according to the existing codebase and established engineering practices.
+
+Do not unnecessarily restructure the existing monorepo or introduce unrelated features.
+
+2. Primary requirements
+The File Upload module must support:
+- Uploading up to 200 files in a single batch.
+- Individual files up to 20 GiB.
+- Multiple concurrent file uploads with bounded concurrency.
+- Chunked and multipart uploads.
+- Resumable uploads.
+- Automatic recovery from temporary network interruptions.
+- Recovery after browser refreshes and browser restarts.
+- Recovery after backend restarts.
+- Recovery after background worker crashes or restarts.
+- Recovery after Redis restarts or loss of queued jobs.
+- File metadata validation.
+- Actual file content validation.
+- File integrity verification.
+- Antivirus and malware scanning.
+- Asynchronous background processing.
+- File-level and batch-level progress tracking.
+- File cancellation.
+- Retrying failed operations.
+- Cleanup of abandoned uploads.
+- Two supported destination architectures: Azure Blob Storage and Azure Databricks.
+Do not introduce user-facing rate limiting in the initial implementation. However, the architecture must remain extensible so rate limiting, storage quotas, admission controls and organization-level policies can be introduced later.
+
+Resource-protection concurrency limits must exist from the beginning.
+
+The maximum theoretical batch size is approximately 3.9 TiB. The system must not attempt to load such batches, or even individual 20 GiB files, entirely into application memory.
+
+3. Fundamental architectural principles
+The system must separate the following responsibilities:
+Control plane
+Responsible for:
+- Authentication and authorization.
+- Batch registration.
+- Upload session management.
+- Upload authorization.
+- File metadata.
+- State transitions.
+- Completion requests.
+- Cancellation.
+- Progress queries.
+- Destination selection.
+Data plane
+Responsible for transferring the actual file bytes.
+
+The frontend should upload directly to Azure Blob Storage using appropriately scoped, short-lived upload authorizations.
+
+The application backend must not act as a proxy for normal browser-to-storage file transfers.
+Processing plane
+Responsible for:
+- Upload finalization.
+- Sealing uploaded content.
+- File validation.
+- Integrity verification.
+- Malware scanning coordination.
+- Optional asynchronous file processing.
+- Publishing files to their selected destination.
+- Cleanup and deletion.
+Recovery plane
+Responsible for:
+- Recovering incomplete operations.
+- Reclaiming abandoned background tasks.
+- Reconciling database state with cloud storage state.
+- Recovering missing queue jobs.
+- Recovering interrupted destination transfers.
+- Handling expired upload sessions.
+- Cleaning orphaned storage resources.
+These responsibilities must remain logically independent, even when some initially execute inside the same application process.
+
+4. High-level architecture
+                         FRONTEND
+                  Upload Manager + Local State
+                       /             \
+                      /               \
+             Control Requests       File Blocks
+                    /                   \
+                   v                     v
+             BACKEND API          AZURE BLOB STAGING
+                   |                     |
+                   v                     |
+                 SQLITE                  |
+                   |                     |
+                   v                     |
+            DURABLE FILE TASKS           |
+                   |                     |
+                   v                     v
+             REDIS / BULLMQ ---> FINALIZATION WORKER
+                                         |
+                                         v
+                                  SEALED QUARANTINE
+                                         |
+                              +----------+----------+
+                              |                     |
+                              v                     v
+                         VALIDATION            MALWARE SCAN
+                              |                     |
+                              +----------+----------+
+                                         |
+                                         v
+                                   SECURITY GATE
+                                         |
+                                         v
+                               OPTIONAL PROCESSING
+                                         |
+                                         v
+                                DESTINATION ADAPTER
+                                /                 \
+                               v                   v
+                         AZURE BLOB         AZURE DATABRICKS
+Azure Blob Storage is the common ingestion layer for both destination architectures.
+
+The destination-specific behaviour must occur after successful ingestion and mandatory security checks.
+
+Do not implement two independent upload engines.
+
+5. Sources of truth
+The following responsibilities must be explicitly defined.
+SQLite
+SQLite is the authoritative source of application and workflow state, including:
+- File ownership.
+- Batch metadata.
+- Upload sessions.
+- File lifecycle.
+- Validation results.
+- Malware scan results.
+- Pending and completed asynchronous operations.
+- Destination transfer state.
+Azure Blob Storage
+Azure is the authoritative source of:
+- Staged file blocks.
+- Committed file bytes.
+- Actual stored object sizes.
+- Storage object identities and versions.
+Redis and BullMQ
+Redis is responsible for:
+- Background job delivery.
+- Worker coordination where appropriate.
+- Temporary caching.
+- Real-time notification mechanisms.
+- Future rate limiting.
+Redis must not be the sole source of truth for an operation that needs to survive failures.
+Frontend local persistence
+Frontend persistence is responsible for:
+- Remembering upload sessions across browser restarts.
+- Cached upload progress.
+- References to locally selected files where browser capabilities permit.
+- Recovering the client-side upload scheduler.
+Frontend state is not authoritative for successfully uploaded blocks or completed server-side operations.
+
+6. Module boundaries and database naming convention
+Everything implemented for this feature belongs to the File Upload module.
+
+The module must have a clear ownership boundary and expose well-defined interfaces to other modules.
+
+All module-owned physical database tables must follow this naming convention:
+<module_name>_<plural_entity_name>
+Use lowercase snake_case.
+
+For this module, the namespace is:
+file_upload_
+Examples:
+file_upload_batches
+file_upload_files
+file_upload_sessions
+file_upload_checks
+file_upload_tasks
+Do not introduce generic, unnamespaced physical tables such as:
+files
+tasks
+sessions
+events
+transfers
+Those names would create ownership ambiguity when additional modules are introduced.
+
+Apply consistent naming conventions to indexes, foreign keys, constraints and other database objects where supported.
+
+Follow the existing ORM conventions for application-level model names while mapping them to the required physical table names.
+
+Do not create duplicate authentication, user, organization or tenant tables. Reference existing entities when applicable.
+
+7. Database design principles
+The database schema must follow established relational database design principles.
+
+Target Third Normal Form for domain entities.
+
+In particular:
+- Every table must represent a clearly defined entity or relationship.
+- Every table must have an identifiable primary key.
+- Foreign keys must enforce relevant relationships.
+- Non-key attributes must depend on the appropriate candidate key.
+- Avoid partial and transitive dependencies.
+- Avoid duplicating facts across multiple tables.
+- Avoid storing derived data unless there is a documented performance or historical-snapshot requirement.
+- Avoid storing relational entities inside JSON columns.
+- Avoid unnecessary many-to-many relationships.
+- Avoid speculative tables that do not satisfy an existing requirement.
+- Use unique constraints for business invariants.
+- Use check constraints where appropriate.
+- Define intentional deletion and retention behaviour.
+- Introduce indexes based on actual access patterns and recovery queries.
+JSON columns are acceptable for genuinely variable provider-specific responses, diagnostics and opaque checkpoint data. They should not replace well-defined relational fields.
+
+Use integer byte counts rather than floating-point file sizes.
+
+Use a consistent timestamp representation throughout the module.
+
+Do not store actual file contents in SQLite.
+
+Do not store Azure SAS URLs or long-lived storage credentials in SQLite.
+
+8. Required logical database entities
+The following five tables represent the minimum expected relational model.
+
+Exact columns, types and constraints should be finalized according to the existing repository and the requirements below.
+8.1. file_upload_batches
+Represents a single logical upload operation initiated by a user.
+
+A batch may contain between 1 and 200 files.
+
+Responsibilities:
+- Batch identity.
+- Ownership or applicable security scope.
+- Selected destination type.
+- Idempotency of batch creation.
+- Creation metadata.
+- Batch-level cancellation intent, if required.
+Conceptually relevant attributes:
+- Primary identifier.
+- Owner reference.
+- Organization or tenant reference, when applicable.
+- Destination type.
+- Idempotency key.
+- Request fingerprint.
+- Creation timestamp.
+- Cancellation timestamp, when applicable.
+Do not unnecessarily store total files, total bytes, successful files, failed files and progress counters when they can be efficiently derived from associated records.
+
+The 200-file limit must be enforced transactionally.
+
+A failure affecting one file must not automatically fail the entire batch.
+8.2. file_upload_files
+Represents the logical identity of an individual file within a batch.
+
+This entity must remain stable across multiple physical upload attempts.
+
+Responsibilities:
+- Original file identity.
+- Association with its batch.
+- Original file metadata.
+- Expected source content information.
+Conceptually relevant attributes:
+- Primary identifier.
+- Batch foreign key.
+- Client-generated file reference.
+- Original filename.
+- Declared content type.
+- Expected size in bytes.
+- Expected source checksum or equivalent content identity.
+- Creation timestamp.
+Each client-generated file reference must be unique within its batch.
+
+Do not duplicate batch ownership or destination information in every file record unless there is a documented business requirement.
+
+A file's current lifecycle should be derived from its current authoritative upload session rather than maintaining independently mutable copies of the same lifecycle state.
+8.3. file_upload_sessions
+Represents one physical ingestion and processing attempt for a logical file.
+
+A file can have multiple historical sessions, but only one current non-terminal session may be active at a time.
+
+Responsibilities:
+- Upload generation or attempt identity.
+- Azure staging object identity.
+- Chunk layout.
+- Session lifecycle.
+- Session expiration.
+- Finalization state.
+- Sealed quarantine object identity.
+- Verified content metadata.
+- Published destination identity.
+- Concurrency-safe state transitions.
+Conceptually relevant attributes:
+- Primary identifier.
+- File foreign key.
+- Attempt number.
+- Current lifecycle state.
+- Staging object key.
+- Expected block size.
+- Upload activity and expiration information.
+- Sealed object key.
+- Sealed object ETag or equivalent immutable identity.
+- Verified content type.
+- Verified content size.
+- Verified content checksum.
+- Published destination reference.
+- State version.
+- Relevant timestamps.
+The combination of file identity and attempt number must be unique.
+
+Define an unambiguous rule for identifying the current session.
+
+A failed background operation must not automatically create a new upload session. Retry the failed operation within the existing session whenever the uploaded content remains recoverable.
+
+Create a new session when the previous physical upload is no longer recoverable or when a full re-upload is explicitly required.
+
+Historical sessions must not overwrite the state or destination of a newer session.
+8.4. file_upload_checks
+Represents an independently executable validation or security check against a specific sealed file.
+
+A session may have multiple checks and multiple attempts of a check.
+
+Responsibilities:
+- File size verification.
+- File integrity verification.
+- File type verification.
+- Format-specific validation.
+- Malware scanning.
+- Future security and compliance checks.
+Conceptually relevant attributes:
+- Primary identifier.
+- Upload session foreign key.
+- Check type.
+- Check attempt.
+- Engine or provider.
+- Exact object identity being checked.
+- Check result.
+- Provider result identifier, where available.
+- Failure or diagnostic information.
+- Relevant timestamps.
+Checks must support outcomes equivalent to:
+PENDING
+RUNNING
+PASSED
+FAILED
+INCONCLUSIVE
+Every successful result must apply to the exact immutable object that was checked.
+
+Results from previous upload generations or different object versions must never authorize the publication of current content.
+
+Persist provider event identifiers or suitable idempotency identifiers to prevent duplicate external event processing.
+8.5. file_upload_tasks
+Represents durable asynchronous work belonging to an upload session.
+
+This table is essential for reliable recovery.
+
+Responsibilities:
+- Recording operations that must eventually execute.
+- Maintaining execution state.
+- Tracking retry attempts.
+- Scheduling retries.
+- Recovering interrupted operations.
+- Preventing concurrent conflicting execution.
+- Maintaining durable checkpoints when required.
+Conceptually relevant attributes:
+- Primary identifier.
+- Upload session foreign key.
+- Task type.
+- Logical operation identifier or idempotency key.
+- Execution status.
+- Attempt count.
+- Maximum permitted attempts.
+- Next eligible execution time.
+- Lease owner.
+- Lease expiration.
+- Fencing token or equivalent execution version.
+- Checkpoint information, when required.
+- Last error.
+- Relevant timestamps.
+Possible task types include:
+FINALIZE_UPLOAD
+SEAL_CONTENT
+VALIDATE_CONTENT
+RECONCILE_MALWARE_SCAN
+PROCESS_CONTENT
+PUBLISH_DESTINATION
+DELETE_CONTENT
+CLEANUP_STAGING
+Task creation and corresponding application state transitions must occur atomically inside the same database transaction.
+
+The table must contain sufficient information to recover work even when Redis is completely empty.
+
+The durable task record may itself serve as the transactional dispatch source, avoiding an unnecessary separate outbox table.
+
+If the existing repository already provides a reliable shared transactional outbox abstraction, integrate with it rather than creating a redundant module-specific mechanism.
+
+9. Conditional database entities
+Introduce the following entities only when the selected destination implementation requires them.
+9.1. file_upload_transfers
+Represents an independent destination transfer attempt.
+
+Required when publishing involves a separately recoverable physical transfer, such as transferring a clean Azure file into a Databricks managed volume.
+
+Responsibilities:
+- Remote transfer session identity.
+- Source and destination references.
+- Transfer lifecycle.
+- Remote upload identifier.
+- Transfer attempt identity.
+- Transfer completion verification.
+Do not create a transfer record merely to represent a Databricks external volume that references an already-published Azure object without a separate physical transfer.
+9.2. file_upload_transfer_parts
+Represents individually recoverable parts of a destination transfer.
+
+Introduce this table when the destination multipart protocol requires durable part receipts or checkpoints that cannot reliably be reconstructed from the destination provider.
+
+Conceptually relevant attributes:
+- Transfer foreign key.
+- Part number.
+- Byte offset.
+- Part size.
+- Remote part receipt or ETag.
+- Completion information.
+The combination of transfer identity and part number must be unique.
+
+Do not use this table to duplicate the Azure browser upload block list.
+
+10. Avoid unnecessary database entities
+Do not create a separate table for Azure staged upload blocks simply because the upload is multipart.
+
+Azure maintains this information and provides APIs for querying uploaded blocks.
+
+An application-owned block manifest should only be introduced if a concrete integrity, auditing or recovery requirement cannot otherwise be satisfied.
+
+Do not introduce separate tables for:
+- Derived batch progress.
+- Derived transfer progress.
+- Temporary SAS authorizations.
+- Browser upload scheduler state.
+- Rate limiting configuration that does not yet exist.
+- Generic future features.
+- Duplicate representations of file lifecycle state.
+A separate event inbox is optional. Introduce one only if external event buffering, delayed correlation, independent replay or audit requirements cannot be handled reliably through durable provider queues and transactional idempotent event consumption.
+
+11. Azure Blob ingestion design
+Use Azure Block Blob Storage as the common ingress mechanism.
+Upload initialization
+When a user selects files:
+1. Validate the batch size and declared file metadata.
+2. Persist the batch and logical file records.
+3. Establish upload sessions.
+4. Return upload identifiers.
+5. Issue short-lived upload authorizations when individual files become eligible for transfer.
+Batch initialization must be idempotent.
+
+Retrying the same initialization request must not create duplicate file records or sessions.
+Direct upload authorization
+Generate blob-specific User Delegation SAS authorizations using server-side Azure credentials.
+
+Authorizations must:
+- Be short-lived.
+- Be scoped to the specific staging object.
+- Grant only necessary permissions.
+- Never permit access to unrelated files.
+- Never grant client write access to sealed or published objects.
+- Be refreshable while the session remains valid.
+Do not generate all 200 SAS authorizations upfront if many files will remain queued.
+
+All Azure service principal credentials must remain server-side.
+Block upload
+Divide files into bounded chunks.
+
+Use deterministic block identifiers so interrupted or repeated requests do not create unnecessary duplicate blocks.
+
+Use a default block size of approximately 32 MiB, configurable according to performance requirements.
+
+The initial concurrency configuration may be approximately:
+Active files: 3
+Concurrent blocks per file: 2
+Global concurrent block requests: 6
+These are starting configuration values rather than fixed architectural requirements.
+
+The frontend must support bounded memory usage and fair scheduling between files.
+
+Do not launch hundreds of concurrent HTTP requests simply because 200 files were selected.
+Resumability
+On reconnect or recovery:
+- Retrieve the authoritative Azure block list.
+- Compare it against the expected block layout.
+- Identify missing blocks.
+- Refresh authorization where required.
+- Transfer only the necessary missing or invalid blocks.
+Local progress is a cache, not proof of successful upload.
+
+Account for Azure's expiration of uncommitted blocks after approximately one week of inactivity.
+
+If staged blocks are no longer available, create a new upload attempt when required.
+Source content identity
+Never combine blocks from two different versions of a local file.
+
+Establish a reliable source content identity using a cryptographic checksum or an equivalent robust integrity mechanism.
+
+The implementation may use streaming whole-file hashing, chunk-based integrity verification or another correctly designed approach.
+
+Filename, file size and modification time alone are insufficient for strong identity verification.
+
+The sealed final file must satisfy the required integrity checks before publication.
+Upload completion
+Completion must be an explicit, idempotent operation.
+
+The backend must not trust a frontend assertion that an upload has finished.
+
+Verify:
+- Session eligibility.
+- Expected block layout.
+- Actual uploaded blocks.
+- Block sizes.
+- Expected total file size.
+- Committed object identity.
+- Required integrity information.
+Finalization must be recoverable if the application crashes immediately before or after a cloud operation succeeds.
+
+12. Storage isolation and quarantine
+Maintain three logical storage areas:
+incoming/
+quarantine/
+ready/
+Incoming
+Client-writable staging objects.
+
+Untrusted content must remain inaccessible to other users, consumers and downstream processing systems.
+Quarantine
+Server-owned sealed content awaiting validation and security checks.
+
+The client must never receive write authorization for this area.
+Ready
+Published content that has passed all mandatory checks.
+
+Only authorized consumers may access published files.
+
+Prefer separate containers or equivalent isolation boundaries when justified by infrastructure and access-control requirements. Logical prefixes may be sufficient initially if their security boundaries are correctly enforced.
+
+Do not treat prefixes alone as independent Azure RBAC security boundaries.
+
+Use server-generated storage object keys. Never use unrestricted client-supplied paths.
+Sealing requirement
+An upload SAS may grant permissions beyond simply staging blocks.
+
+Consequently, an uploaded staging object cannot automatically be considered immutable or trusted after the client reports completion.
+
+Establish a server-owned sealed object using conditional operations, immutable object versions, server-side copying or an equivalent secure mechanism.
+
+All checks must apply to this sealed content.
+
+Prevent time-of-check/time-of-use vulnerabilities where content is modified after validation or malware scanning.
+
+Do not expose a client-writable staging object as a ready file.
+
+13. File validation pipeline
+Validation must occur at multiple stages.
+Initial metadata validation
+Before upload:
+- Maximum batch size.
+- Maximum individual file size.
+- Filename restrictions.
+- Declared MIME type.
+- Extension policy.
+- Ownership and access policy.
+Authoritative content validation
+After sealing:
+- Actual file size.
+- Content integrity.
+- Magic bytes, where applicable.
+- Detected content type.
+- File format structure.
+- Extension and content consistency.
+- Configurable allowed file types.
+Do not trust the filename extension or browser-provided MIME type.
+
+Magic bytes are not sufficient for every file format. Apply format-specific validation where necessary.
+Resource safety
+Validation must support large files without loading entire files into memory.
+
+Use streaming, bounded buffers, range reads, controlled temporary storage or equivalent mechanisms.
+
+Protect deep parsing against malformed files, excessive resource consumption, archive bombs and unsafe embedded content.
+
+Any optional processing that produces new file contents must undergo appropriate validation and malware scanning before those new contents are published.
+
+14. Antivirus and malware scanning
+Use Microsoft Defender for Storage as the preferred managed malware scanning solution.
+
+The architecture must remain extensible to support alternative scanners later.
+
+Malware scanning must be asynchronous.
+
+Use a durable event delivery mechanism for scan results, such as:
+Microsoft Defender
+       |
+       v
+    Event Grid
+       |
+       v
+Durable Azure Queue
+       |
+       v
+Scan Result Consumer
+       |
+       v
+     SQLite
+Do not depend solely on an in-memory consumer or an application webhook that might be unavailable when a scan completes.
+
+The system must support:
+- Duplicate event delivery.
+- Out-of-order event delivery.
+- Delayed scan results.
+- Scan timeouts.
+- Missing scan results.
+- Scanner failures.
+- Unsupported content.
+- Provider scanning limits.
+- Consumer restarts.
+Correlate scan results with the exact sealed object identity and ETag or equivalent immutable version.
+
+A scan event must not be acknowledged before its relevant state is durably persisted.
+
+Handle events that arrive before their corresponding cloud operation has been reconciled.
+
+Use transactional deduplication and conditional state transitions.
+Fail-closed security policy
+Only an explicit successful malware scan result can satisfy the malware security gate.
+
+The following must never be treated as successful:
+Missing result
+Unknown result
+Timeout
+Not scanned
+Unsupported content
+Provider failure
+Such files must remain blocked until an approved resolution is reached.
+
+Microsoft Defender configuration, supported file types, scan limits, costs, event delivery and availability must be verified against the actual Azure environment.
+
+15. Destination architecture A — Azure Blob Storage
+This is the standard destination implementation.
+Browser
+   |
+   v
+Azure Incoming Storage
+   |
+   v
+Sealed Quarantine
+   |
+   v
+Validation + Malware Scanning
+   |
+   v
+Optional Processing
+   |
+   v
+Azure Ready Storage
+After all mandatory checks succeed:
+- Publish the verified content to a server-controlled ready location.
+- Verify successful destination creation.
+- Persist the authoritative destination identity.
+- Transition the upload session to READY.
+- Enable authorized access.
+Prefer cloud-native operations that avoid unnecessary download and re-upload through application infrastructure.
+
+Publishing must be idempotent.
+
+If publishing succeeds but the worker crashes before recording success, recovery must reconcile the existing destination instead of creating duplicates.
+
+16. Destination architecture B — Azure Databricks
+The Databricks implementation must reuse the same Azure ingestion, validation, antivirus and recovery foundation.
+
+The browser must not upload untrusted files directly into a Databricks destination.
+
+Support the following architectural alternatives.
+Preferred: Unity Catalog External Volume
+When the infrastructure supports it, publish the clean file to an ADLS Gen2 location associated with a Unity Catalog external volume.
+Browser
+   |
+   v
+Azure Blob Ingestion
+   |
+   v
+Security Pipeline
+   |
+   v
+Clean ADLS Gen2 Location
+   |
+   v
+Databricks External Volume
+The Azure object and the Databricks volume path can reference the same underlying content.
+
+Avoid physically transferring the file a second time when this design satisfies the requirements.
+
+Ensure Databricks consumers can access only the approved clean location, never incoming or quarantined files.
+
+This design depends on appropriate storage account capabilities, Unity Catalog configuration, storage credentials, external locations and permissions.
+Alternative: Unity Catalog Managed Volume
+When a separate Databricks-managed destination is mandatory:
+Browser
+   |
+   v
+Azure Blob Ingestion
+   |
+   v
+Security Pipeline
+   |
+   v
+Verified Azure Source
+   |
+   v
+Recoverable Transfer Operation
+   |
+   v
+Databricks Managed Volume
+The transfer operation must support:
+- Large files.
+- Bounded memory usage.
+- Durable transfer sessions.
+- Multipart transfer where supported.
+- Persisted part receipts when required.
+- Retryable remote operations.
+- Destination verification.
+- Interrupted transfer recovery.
+Do not expose incomplete destination content to consumers.
+
+Use destination-supported atomic publication or an appropriately isolated temporary destination followed by verified publication.
+
+The clean Azure source must remain available until destination publication is verified.
+
+If the remote transfer session expires, restart the destination transfer from the existing Azure source rather than requiring the user to upload the original file again.
+
+Databricks authentication and workspace configuration will be provided later.
+
+Do not fabricate credentials, assume workspace features are enabled or claim that the integration is fully operational before verifying the actual environment.
+
+The Databricks Files API large-file multipart functionality may depend on preview or Beta capabilities. Do not make an unapproved preview capability mandatory for the core upload platform.
+
+17. Storage and destination abstractions
+Separate the common ingestion mechanism from destination-specific publication.
+
+The ingestion abstraction should own:
+- Upload authorization.
+- Block reconciliation.
+- Upload finalization.
+- Content sealing.
+- Storage metadata retrieval.
+- Staging cleanup.
+The destination abstraction should own:
+- Publication.
+- Destination verification.
+- Transfer reconciliation.
+- Authorized access references.
+- Destination deletion.
+The security pipeline must remain independent of the destination implementation.
+
+Adding a new destination in the future should not require redesigning browser uploads, database ownership, antivirus scanning or the common recovery mechanism.
+
+Avoid excessive abstraction where there is no current variation in behaviour.
+
+18. Persisted lifecycle
+The file upload lifecycle must be explicit and durable.
+
+A representative successful lifecycle is:
+PENDING
+   |
+UPLOADING
+   |
+FINALIZING
+   |
+QUARANTINED
+   |
+VALIDATING / AWAITING_SCAN
+   |
+PROCESSING (optional)
+   |
+PUBLISHING
+   |
+READY
+Additional states or equivalent representations must account for:
+PAUSED
+EXPIRED
+REJECTED
+FAILED
+CANCELLED
+DELETING
+DELETED
+These are conceptual lifecycle states. The exact representation may be refined to avoid overlapping or contradictory state dimensions.
+
+Independent checks may execute concurrently. Their individual status must be represented by their own check records.
+
+Do not unnecessarily serialize independent operations simply because the lifecycle is illustrated linearly.
+
+Distinguish between:
+- Temporary interruption.
+- Retryable operation failure.
+- Exhausted retries.
+- Permanent validation rejection.
+- Malware rejection.
+- Expired upload session.
+- User cancellation.
+A transient background operation failure must not automatically invalidate successfully uploaded content.
+
+READY must only be reachable after all required checks, processing and destination verification have succeeded.
+
+Lifecycle transitions must be validated and concurrency-safe.
+
+19. Durable background processing
+Use Redis and BullMQ for asynchronous job delivery where appropriate.
+
+However, every operation that must survive failures must have a corresponding durable representation in SQLite.
+
+Avoid the following failure scenario:
+Database state updated
+        |
+Application crashes
+        |
+Queue job never created
+Instead:
+Single SQLite transaction
+   |
+   +-- Update application state
+   |
+   +-- Persist durable task
+   |
+Transaction committed
+   |
+Dispatch task to BullMQ
+A dispatcher or equivalent mechanism must discover eligible durable tasks and enqueue them.
+
+If dispatch fails, the task must remain recoverable.
+
+If Redis loses its data, eligible incomplete tasks must be rediscovered and dispatched again.
+
+A previously successful dispatch must not cause the durable task to be permanently ignored after Redis data loss.
+
+The architecture must support at-least-once delivery with idempotent effects.
+
+Do not claim exactly-once execution across SQLite, Redis, Azure and Databricks.
+
+20. Worker execution and concurrency
+Background workers must be disposable.
+
+A worker receiving an operation must:
+- Retrieve its durable task state.
+- Determine whether the operation has already completed.
+- Atomically claim eligible work.
+- Establish an execution lease or equivalent concurrency control.
+- Reconcile uncertain external state before retrying.
+- Perform the operation.
+- Persist the result.
+- Schedule subsequent durable operations transactionally.
+Long-running operations must maintain appropriate lease ownership.
+
+Expired worker leases must be recoverable.
+
+Use execution versions, fencing tokens, optimistic concurrency or equivalent mechanisms to prevent stale workers from recording conflicting results.
+
+Database fencing alone is insufficient for protecting external cloud operations.
+
+Use conditional cloud operations, deterministic resource identities, unique attempt-specific paths and external state reconciliation where necessary.
+
+External network requests must not execute inside long-running SQLite transactions.
+
+Retries must distinguish transient failures from permanent failures.
+
+Use bounded retries, exponential backoff and jitter where appropriate.
+
+21. Recovery and reconciliation
+Recovery must be treated as a primary architectural capability, not an exceptional afterthought.
+
+The system must periodically and at startup reconcile:
+- Expired task leases.
+- Incomplete durable tasks.
+- Missing Redis jobs.
+- Interrupted upload finalization.
+- Committed Azure objects not yet reflected in SQLite.
+- Sealed objects with incomplete metadata.
+- Missing or delayed malware scan results.
+- Interrupted destination publication.
+- Incomplete Databricks transfers.
+- Expired upload sessions.
+- Abandoned staging objects.
+- Unreferenced temporary objects.
+- Incomplete deletion operations.
+Every operation that crosses a database and external service boundary must have a defined recovery strategy.
+Required failure scenarios
+Failure	Expected recovery
+Network disconnected	Resume missing blocks
+Browser refreshed	Restore session and reacquire source file
+Browser restarted	Restore persisted upload metadata
+Backend restarted	Restore sessions and authorization capability
+Worker terminated	Reclaim or reconcile durable task
+Redis data lost	Rediscover pending operations from SQLite
+Azure operation response lost	Query actual provider state
+Scan consumer terminated	Recover retained external events
+Databricks unavailable	Retain clean source and retry publication
+Application restarted	Resume from durable database and cloud stateRecovery guarantees are subject to the survival of durable database storage, source files, cloud object retention and provider event retention.
+
+Do not claim recovery from permanent data destruction without an appropriate backup strategy.
+
+22. Frontend upload manager
+Implement a centralized upload manager whose lifecycle is independent of individual React components.
+
+It must support:
+- Batch scheduling.
+- File scheduling.
+- Global block concurrency.
+- Per-file concurrency.
+- Upload retries.
+- Network reconnection.
+- Authorization refresh.
+- Pause and resume.
+- Cancellation.
+- Local progress.
+- Source content identity verification.
+- Browser-local persistence.
+- Recovery of upload sessions.
+Navigation within the application must not unnecessarily interrupt uploads.
+
+Use IndexedDB or an equivalent appropriate browser persistence mechanism.
+
+Persist upload session metadata, not entire multi-gigabyte file contents.
+
+Where supported, persistent filesystem handles may be used to recover access to original local files.
+
+Where persistent file access is unavailable, ask the user to reselect the original file.
+
+Verify that the reselected file matches the original source content before resuming.
+
+Do not promise that uploads continue while the browser is completely closed.
+
+23. Progress and real-time state
+Expose both file-level and batch-level status.
+
+Keep the following progress dimensions distinct:
+File transfer progress
+Finalization status
+Validation status
+Malware scan status
+Processing status
+Destination publication progress
+A file reaching 100% transfer progress does not mean the file is ready.
+
+The user must be able to distinguish uploaded content from validated, malware-scanned and published content.
+
+Frontend upload progress may be calculated locally.
+
+Authoritative processing state must come from SQLite-backed application state.
+
+Use SSE or the existing real-time communication mechanism for backend status notifications.
+
+After reconnecting, obtain a fresh authoritative state snapshot.
+
+Real-time messages must not be the only record of a lifecycle transition.
+
+Do not display fabricated progress percentages for operations that cannot provide measurable progress.
+
+24. Security requirements
+Ensure:
+- Ownership checks on all file and batch operations.
+- Authorization before issuing storage access.
+- Private storage by default.
+- No client access to other users' content.
+- No client write access to sealed or ready objects.
+- No publication before mandatory checks succeed.
+- Safe storage object naming.
+- Protection against path traversal and unsafe filenames.
+- Safe handling of expired and cancelled sessions.
+- Protection against duplicate and stale operations.
+- No cloud credentials exposed to the frontend.
+- No sensitive tokens in logs.
+- No unrestricted storage paths supplied by clients.
+A direct-to-Azure SAS authorization does not inherently enforce the application's declared maximum file size before bytes arrive.
+
+Enforce actual size at finalization and publication, use short-lived narrowly scoped authorizations, and maintain cleanup and storage monitoring.
+
+Document this limitation rather than claiming strict pre-transfer enforcement.
+
+Cancelling a session must prevent subsequent publication even if an existing SAS authorization remains temporarily usable.
+
+25. Cleanup and retention
+Define explicit retention and cleanup policies for:
+- Abandoned uploads.
+- Expired sessions.
+- Uncommitted staging data.
+- Committed staging objects.
+- Rejected files.
+- Malicious files.
+- Temporary processing artifacts.
+- Failed transfer artifacts.
+- Clean Azure sources retained for Databricks publication.
+- Deleted destination content.
+Cleanup operations must be idempotent and recoverable.
+
+Cleanup must never delete content still required by an active or recoverable operation.
+
+Respect existing leases, authorization expiration, provider retention and relevant organizational security policies.
+
+Do not immediately destroy diagnostic or historical information needed to understand failed operations.
+
+26. SQLite deployment requirements
+SQLite must reside on persistent storage.
+
+Configure appropriate:
+- WAL journal mode.
+- Foreign key enforcement.
+- Busy handling.
+- Durability settings.
+- Consistent database backups.
+Keep write transactions short.
+
+Avoid excessive per-block database writes when Azure can provide the required information directly.
+
+The initial architecture should support API and worker processes accessing the same SQLite database on a compatible local filesystem.
+
+Do not assume a SQLite database using WAL can safely be shared by arbitrary distributed application replicas over network storage.
+
+Preserve a reasonable migration path to PostgreSQL if multi-host deployment, greater write concurrency or database high availability becomes necessary.
+
+SQLite must not be unnecessarily replaced in the current implementation.
+
+27. Existing Azure configuration
+The following environment variables will be available:
+AZURE_TENANT_ID=
+AZURE_CLIENT_ID=
+AZURE_CLIENT_SECRET=
+
+AZURE_BLOB_ACCOUNT_URL=
+AZURE_BLOB_CONTAINER=
+Use these for server-side Azure authentication and storage access.
+
+Prefer Microsoft Entra authentication and User Delegation SAS.
+
+Additional configuration may be introduced where genuinely necessary for:
+- Durable Azure event queues.
+- Malware scanning integration.
+- Storage isolation.
+- Upload policy.
+- Worker configuration.
+- Retention.
+- Databricks destinations.
+Follow the existing repository's environment configuration and validation conventions.
+
+Do not hardcode infrastructure credentials or assume unspecified cloud resources already exist.
+
+Databricks environment variables and workspace configuration will be provided separately.
+
+28. Extensibility
+The architecture must permit future introduction of:
+- Per-user rate limiting.
+- Organization-level storage quotas.
+- Concurrent upload admission controls.
+- Daily upload byte limits.
+- Additional validation engines.
+- Additional malware scanners.
+- File transformations.
+- Content extraction.
+- Additional destination providers.
+- Audit logging.
+- PostgreSQL migration.
+- Horizontally distributed workers.
+Do not implement speculative infrastructure for every future feature.
+
+Create appropriate extension points without introducing unnecessary complexity.
+
+29. Observability
+Provide sufficient structured observability to identify:
+- Batch identity.
+- File identity.
+- Upload session identity.
+- Task identity.
+- Destination transfer identity.
+- Current lifecycle stage.
+- Retry attempt.
+- Failure reason.
+- Processing duration.
+- Upload throughput.
+- Queue backlog.
+- Expired task leases.
+- Malware scan latency.
+- Destination publication failures.
+- Orphaned storage resources.
+Logs, metrics and traces should use the existing project's observability mechanisms where available.
+
+Sensitive credentials and SAS tokens must never appear in observability output.
+
+30. Acceptance criteria
+The implementation must be designed and tested against the following scenarios:
+1. Register a batch containing 200 files.
+2. Successfully upload an individual 20 GiB file.
+3. Reject files exceeding the configured size limit at the appropriate security gate.
+4. Resume an upload after a temporary network interruption.
+5. Resume after refreshing the browser.
+6. Recover a session after restarting the browser.
+7. Reject resumption with an incorrectly reselected or modified source file.
+8. Refresh an expired SAS authorization.
+9. Prevent duplicate batch creation.
+10. Prevent duplicate or conflicting finalization.
+11. Recover after Azure commits content but the database update fails.
+12. Recover after the backend restarts.
+13. Recover after a background worker crashes.
+14. Recover pending operations after Redis loses queued jobs.
+15. Handle duplicate malware scan events.
+16. Handle delayed or out-of-order scan events.
+17. Block files with missing or unsuccessful malware scan results.
+18. Reject disguised or invalid file formats.
+19. Detect the standard EICAR antivirus test file.
+20. Prevent modification of verified content through old upload authorizations.
+21. Preserve successful files when another file in the batch fails.
+22. Recover interrupted destination publication.
+23. Recover interrupted Databricks multipart transfers where supported.
+24. Safely cancel uploads with outstanding authorizations.
+25. Clean abandoned sessions without deleting recoverable content.
+26. Restore application operation after a full process restart.
+Use representative smaller files for routine automated tests and separate large-file integration and load tests where appropriate.
+
+Do not claim that production-scale requirements have been verified if those tests have not actually been performed.
+
+31. Final engineering expectations
+Build this as a cohesive File Upload module rather than a collection of unrelated endpoints and utilities.
+
+Prioritize:
+1. Correctness.
+2. Security.
+3. Data integrity.
+4. Failure recovery.
+5. Maintainability.
+6. Resource efficiency.
+7. Extensibility.
+8. Performance.
+Keep the relational model minimal and normalized.
+
+Every new table, dependency, infrastructure component and abstraction must have an identifiable purpose.
+
+Prefer native cloud capabilities over recreating functionality already provided reliably by Azure or Databricks.
+
+Adapt implementation decisions to the existing monorepo instead of blindly introducing new architectural patterns.
+
+Where infrastructure requirements remain unconfirmed, isolate the corresponding integration and document its prerequisites.
+
+The resulting system must allow frontend processes, backend processes, background workers and Redis to disappear and subsequently restart without unnecessarily losing uploaded content or permanently losing pending work.
+
+The fundamental system invariant is:
+
+Azure retains the uploaded bytes. SQLite retains authoritative workflow state. Redis delivers asynchronous work. Workers execute recoverable operations. No unverified file becomes available to downstream consumers.
+
+
+
+
+
+Important architectural decisions made in this prompt
+Five mandatory database tables
+
+Reduced schema complexity by eliminating unnecessary duplicate state and using durable tasks themselves as the dispatch source.
+
+
+
+One ingestion engine, multiple destinations
+
+Both Blob and Databricks reuse Azure ingestion, resumability, validation and security infrastructure.
+
+
+
+Security before publication
+
+Upload completion does not mean that a file is available. The system must first establish verified, malware-scanned content.
+
+
+
+Recovery by design
+
+Every externally executed operation must have a recovery and reconciliation strategy.
+
+
+
+Implementation freedom
+
+Codex determines the actual project structure, ORM models, API contracts, libraries and implementation patterns after inspecting your monorepo.
+
+
+
+Verified infrastructure constraints
+I also verified the principal provider constraints underlying this design:
+Technology	Constraint
+Azure Block Blob	Supports staged block uploads and block-list reconciliation.  Microsoft Learn+1
+Azure upload retention	Uncommitted blocks can expire after one week of inactivity.  Microsoft Learn
+Microsoft Defender	Supports malware scanning of files up to 50 GB.  Microsoft Learn
+Databricks	Large-file Files API multipart support is documented as Beta.  Microsoft Learn
+SQLite	WAL supports same-host concurrency, but not arbitrary network filesystem sharing.  sqlite.org+1
+
+Remaining assumptions: I have not inspected your base monorepo. I have assumed a 20 GiB file limit, Azure Blob as the common ingestion provider, and Microsoft Defender as the preferred antivirus solution. Databricks workspace capabilities and your Azure infrastructure configuration remain unconfirmed.
+
+You can pass the complete prompt directly to Codex. It establishes the architecture and engineering guarantees without micromanaging how Codex writes the code.
