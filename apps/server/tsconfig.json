@@ -1,0 +1,4 @@
+{
+  "extends": "@file-upload/typescript-config/bun.json",
+  "include": ["src"]
+}

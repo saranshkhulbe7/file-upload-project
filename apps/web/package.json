@@ -1,0 +1,30 @@
+{
+  "name": "@file-upload/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:local": "bun --no-env-file x --bun --no-install vite",
+    "build": "bun --no-env-file x --bun --no-install vite build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@file-upload/ui": "workspace:*",
+    "@tanstack/react-query": "5.102.8",
+    "@trpc/client": "11.18.0",
+    "@trpc/react-query": "11.18.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@file-upload/server": "workspace:*",
+    "@file-upload/typescript-config": "workspace:*",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "6.1.1",
+    "tailwindcss": "4.3.3",
+    "vite": "8.2.2"
+  }
+}

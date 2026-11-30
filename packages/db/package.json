@@ -1,0 +1,27 @@
+{
+  "name": "@file-upload/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:generate": "bun --no-env-file x --bun --no-install prisma generate",
+    "db:migrate": "bun --no-env-file x --bun --no-install prisma migrate dev",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    "./client": {
+      "types": "./src/client.ts",
+      "browser": null,
+      "default": "./src/client.ts"
+    }
+  },
+  "dependencies": {
+    "@prisma/adapter-libsql": "7.10.0",
+    "@prisma/client": "7.10.0"
+  },
+  "devDependencies": {
+    "@file-upload/typescript-config": "workspace:*",
+    "prisma": "7.10.0"
+  }
+}

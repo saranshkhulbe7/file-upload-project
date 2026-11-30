@@ -1,0 +1,4 @@
+{
+  "extends": "@file-upload/typescript-config/browser.json",
+  "include": ["src"]
+}

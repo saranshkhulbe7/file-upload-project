@@ -1,0 +1,5 @@
+{
+  "extends": "@file-upload/typescript-config/bun.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["tooling/**/*.ts", "apps/web/vite.config.ts"]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "file-upload-project",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.3",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "bun run db:generate && turbo run dev:local",
+    "dev:server:local": "bun run db:generate && bun run --cwd apps/server dev:local",
+    "dev:web:local": "bun run --cwd apps/web dev:local",
+    "build": "turbo run build",
+    "lint": "turbo run lint && eslint tooling eslint.config.mjs",
+    "typecheck": "turbo run typecheck && tsc --noEmit",
+    "db:generate": "bun run --cwd packages/db db:generate",
+    "db:migrate": "bun run --cwd packages/db db:migrate",
+    "check-connection": "bun run db:generate && bun --no-env-file tooling/check-connection.ts",
+    "check-connection:local": "bun run check-connection"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@file-upload/db": "workspace:*",
+    "@file-upload/typescript-config": "workspace:*",
+    "@types/bun": "1.4.0",
+    "dotenv": "17.4.2",
+    "eslint": "9.39.1",
+    "globals": "16.4.0",
+    "turbo": "2.10.12",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.0"
+  }
+}
